@@ -174,7 +174,11 @@ class RuleDialog extends Adw.Dialog {
         page.add(g3);
 
         toolbar.content = page;
-        this.set_content(toolbar);
+        // libadwaita >= 1.10 renamed Adw.Dialog's "content" to "child".
+        if (this.set_content)
+            this.set_content(toolbar);
+        else
+            this.set_child(toolbar);
     }
 
     _collect() {
@@ -231,6 +235,7 @@ export default class UfwSwitcherPrefs {
                 try {
                     proxy = Gio.DBusProxy.new_for_bus_finish(res);
                     refreshStatus();
+                    refreshSilentState();
                 } catch (e) {
                     logError(e, 'UFW Switcher prefs: daemon unreachable');
                 }
@@ -358,6 +363,73 @@ export default class UfwSwitcherPrefs {
             settings.set_boolean('auto-switch', autoSwitchRow.active);
         });
         autoGroup.add(autoSwitchRow);
+
+        // Unattended application via a one-time pkexec-installed Polkit
+        // rule (daemon/install-auto-rule.sh). The daemon only replays
+        // profile content it saw with a full authorization.
+        const silentRow = new Adw.SwitchRow({
+            title: _('Apply Switches Without Confirmation'),
+            subtitle: _('After a one-time authorization, network-triggered profile switches are applied without asking again'),
+            sensitive: false,
+        });
+        autoGroup.add(silentRow);
+
+        function refreshSilentState() {
+            dbusCall('HasAutoRule', null)
+                .then(res => {
+                    const [installed] = res.unpack();
+                    // Guard: setting .active fires notify::active, which
+                    // must not trigger the pkexec handler.
+                    silentBusy = true;
+                    silentRow.sensitive = true;
+                    silentRow.active = installed;
+                    silentBusy = false;
+                })
+                .catch(() => {
+                    silentRow.sensitive = false;
+                });
+        }
+
+        let silentBusy = false;
+        silentRow.connect('notify::active', () => {
+            if (silentBusy || !silentRow.sensitive)
+                return;
+            silentBusy = true;
+            const want = silentRow.active;
+            const proc = new Gio.Subprocess({
+                argv: ['/usr/bin/pkexec',
+                    '/usr/lib/gnome-ufw-switcher/install-auto-rule.sh',
+                    want ? 'install' : 'remove'],
+                flags: Gio.SubprocessFlags.STDOUT_PIPE |
+                       Gio.SubprocessFlags.STDERR_PIPE,
+            });
+            proc.init(null);
+            proc.communicate_utf8_async(null, null, (p, res) => {
+                silentBusy = false;
+                let ok = false, status = -1, errText = '';
+                try {
+                    const [, , stderr] = p.communicate_utf8_finish(res);
+                    ok = p.get_successful();
+                    status = p.get_exit_status();
+                    errText = stderr ? stderr.trim() : '';
+                } catch (e) {
+                    errText = e.message;
+                }
+                if (ok) {
+                    toast(want ? _('Unattended switching enabled')
+                        : _('Unattended switching disabled'));
+                } else {
+                    silentBusy = true;
+                    silentRow.active = !want;
+                    silentBusy = false;
+                    // 126 = pkexec authentication dismissed
+                    if (status !== 126)
+                        toast(_('Failed to change the setting: %s')
+                            .format(errText || _('unknown error')), true);
+                }
+            });
+        });
+
         generalPage.add(autoGroup);
 
         // Populate one mapping row per saved Wi-Fi/wired connection.

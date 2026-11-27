@@ -197,3 +197,24 @@ msgstr "Невідома мережа «%s» — перемкнено на Пу�
 
 msgid "No saved networks found"
 msgstr "Збережених мереж не знайдено"
+
+msgid "Apply Switches Without Confirmation"
+msgstr ""
+
+msgid "After a one-time authorization, network-triggered profile switches are applied without asking again"
+msgstr ""
+
+msgid "Unattended switching enabled"
+msgstr ""
+
+msgid "Unattended switching disabled"
+msgstr ""
+
+msgid "Failed to change the setting: %s"
+msgstr ""
+
+msgid "unknown error"
+msgstr ""
+
+msgid "Settings"
+msgstr ""

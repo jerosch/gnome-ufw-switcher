@@ -10,3 +10,6 @@ schemas/gschemas.compiled
 
 # nested AUR submission clone (separate repository)
 /gnome-shell-extension-ufw-switcher/
+
+# build artifacts
+*.tar.gz

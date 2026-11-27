@@ -70,6 +70,20 @@ Per profile:
 
 Rule changes become active via **"Apply Profile Now"**.
 
+### Auto-switch by network
+
+Preferences → **Network Mapping**: enable *Auto-switch Profile by
+Network* and map each saved Wi-Fi/wired connection to a profile. The
+extension watches NetworkManager and applies the mapped profile when
+the active connection changes (the connection with the default route
+decides). Mapping is keyed on the connection UUID, not the SSID, so a
+spoofed network name cannot select your trusted profile.
+
+- Unknown networks fall back to **Public** and raise a notification.
+- No network: the firewall keeps its profile.
+- Applying a profile still asks for the PolicyKit password — see
+  "Unattended profile switching" below to skip that.
+
 ## Translations
 
 User-facing strings are English in the source and translated via gettext.
@@ -91,7 +105,26 @@ To add or update a language:
 
 Contributions welcome.
 
-## Removing the password prompt (optional)
+## Unattended profile switching (optional)
+
+By default every auto-switch asks for the administrator password, which
+is annoying on every commute and impossible to answer on the lock
+screen. Preferences → *Apply Switches Without Confirmation* installs a
+Polkit rule (`/etc/polkit-1/rules.d/80-org.gnome.ufw-switcher.rules`)
+after a one-time authorization; switching off removes it again.
+
+Safety design: the unattended path (`ApplyAutoProfile`) accepts only a
+profile *name* (home/office/public). The daemon replays only profile
+content that was previously applied with a full authorization (cached
+root-owned under `/var/lib/gnome-ufw-switcher/`). Arbitrary rule
+content and manual menu changes still require the `modify` action with
+a prompt.
+
+**Warning:** with the rule installed, any application in your local
+session can trigger a switch to an already-authorized profile without
+a prompt. Enable deliberately.
+
+## Removing the password prompt entirely (not recommended)
 
 Default: `auth_admin` (password on every change). If you find that
 annoying, local active users of the `wheel` group can be allowed to make

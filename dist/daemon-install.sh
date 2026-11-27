@@ -15,6 +15,7 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 install -d /usr/lib/gnome-ufw-switcher
 install -m 0755 "$DIR/ufw_switcherd.py" /usr/lib/gnome-ufw-switcher/
+install -m 0755 "$DIR/install-auto-rule.sh" /usr/lib/gnome-ufw-switcher/
 install -m 0644 "$DIR/org.gnome.UfwSwitcher.conf" /usr/share/dbus-1/system.d/
 install -m 0644 "$DIR/org.gnome.ufw-switcher.policy" /usr/share/polkit-1/actions/
 install -m 0644 "$DIR/gnome-ufw-switcherd.service" /usr/lib/systemd/system/

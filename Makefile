@@ -6,7 +6,7 @@
 # make enable / disable / uninstall
 
 UUID       := ufw-switcher@jerosch.github.io
-VERSION    := 1.1.0
+VERSION    := 1.2.0
 EXT_DIR    := $(HOME)/.local/share/gnome-shell/extensions/$(UUID)
 DAEMON_DIR := /usr/lib/gnome-ufw-switcher
 
@@ -45,6 +45,7 @@ daemon-tarball:
 	rm -rf build/daemon-stage
 	mkdir -p build/daemon-stage/gnome-ufw-switcher-daemon-v$(VERSION)
 	cp daemon/ufw_switcherd.py \
+	   daemon/install-auto-rule.sh \
 	   daemon/org.gnome.UfwSwitcher.conf \
 	   daemon/org.gnome.ufw-switcher.policy \
 	   daemon/gnome-ufw-switcherd.service \
@@ -64,6 +65,7 @@ install-user: build
 install-daemon:
 	install -d $(DAEMON_DIR)
 	install -m 0755 daemon/ufw_switcherd.py $(DAEMON_DIR)/ufw_switcherd.py
+	install -m 0755 daemon/install-auto-rule.sh $(DAEMON_DIR)/install-auto-rule.sh
 	install -m 0644 daemon/org.gnome.UfwSwitcher.conf   $(DBUS_SYSTEM_D)/
 	install -m 0644 daemon/org.gnome.ufw-switcher.policy $(POLKIT_ACTIONS)/
 	install -m 0644 daemon/gnome-ufw-switcherd.service $(SYSTEMD_SYSTEM)/

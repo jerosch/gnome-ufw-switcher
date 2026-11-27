@@ -7,10 +7,19 @@ Exposes the firewall (ufw) over the system bus:
   org.gnome.UfwSwitcher.GetStatus()      -> s   (JSON, no auth)
   org.gnome.UfwSwitcher.SetEnabled(b)            (Polkit: modify)
   org.gnome.UfwSwitcher.ApplyProfile(s)          (Polkit: modify)
+  org.gnome.UfwSwitcher.ApplyAutoProfile(s)      (Polkit: apply-auto)
+  org.gnome.UfwSwitcher.HasAutoRule()    -> b   (no auth)
   org.gnome.UfwSwitcher.Changed(s)       signal
 
 The service runs as root (systemd unit). Write methods require a Polkit
 authorization (action org.gnome.ufw-switcher.modify, default: auth_admin).
+
+ApplyAutoProfile applies a previously authorized profile by name only
+(no profile content from the caller). It is gated by the separate action
+org.gnome.ufw-switcher.apply-auto, which is denied by default and only
+allowed through a Polkit rule the user installs once from the extension
+preferences. This lets network-based auto-switching work unattended
+while arbitrary profile content still requires explicit authorization.
 """
 
 import json
@@ -28,7 +37,17 @@ BUS_NAME = "org.gnome.UfwSwitcher"
 OBJ_PATH = "/org/gnome/UfwSwitcher"
 IFACE = "org.gnome.UfwSwitcher"
 POLKIT_ACTION = "org.gnome.ufw-switcher.modify"
+POLKIT_ACTION_AUTO = "org.gnome.ufw-switcher.apply-auto"
 UFW_BIN = "/usr/sbin/ufw"
+# Polkit rule installed from the extension preferences (see
+# install-auto-rule.sh). Its mere existence is reported to the UI.
+AUTO_RULE_PATH = "/etc/polkit-1/rules.d/80-org.gnome.ufw-switcher.rules"
+# Root-owned cache of the profile JSON last applied with a full
+# authorization, keyed by profile name. ApplyAutoProfile only ever
+# replays content from here, never caller-supplied content.
+CACHE_DIR = "/var/lib/gnome-ufw-switcher"
+CACHE_PATH = os.path.join(CACHE_DIR, "profiles.json")
+PROFILE_NAMES = ("home", "office", "public")
 
 INTROSPECTION = """
 <node>
@@ -41,6 +60,12 @@ INTROSPECTION = """
     </method>
     <method name="ApplyProfile">
       <arg name="profile" type="s" direction="in"/>
+    </method>
+    <method name="ApplyAutoProfile">
+      <arg name="name" type="s" direction="in"/>
+    </method>
+    <method name="HasAutoRule">
+      <arg name="installed" type="b" direction="out"/>
     </method>
     <signal name="Changed">
       <arg name="status" type="s"/>
@@ -90,7 +115,7 @@ def _proc_start_time(pid):
     return int(after[19])
 
 
-def check_authorization(conn, invocation):
+def check_authorization(conn, invocation, action=POLKIT_ACTION):
     """Polkit check for the caller. True if authorized."""
     sender = invocation.get_sender()
     try:
@@ -122,11 +147,11 @@ def check_authorization(conn, invocation):
         authority = Polkit.Authority.get_sync(None)
         subject = Polkit.UnixProcess.new_for_owner(pid, start_time, uid)
         result = authority.check_authorization_sync(
-            subject, POLKIT_ACTION, None,
+            subject, action, None,
             Polkit.CheckAuthorizationFlags.ALLOW_USER_INTERACTION, None
         )
         print(
-            f"Polkit check: sender={sender} pid={pid} uid={uid} "
+            f"Polkit check: action={action} sender={sender} pid={pid} uid={uid} "
             f"start={start_time} -> authorized={result.get_is_authorized()} "
             f"dismissed={result.get_dismissed()} challenge={result.get_is_challenge()}",
             flush=True,
@@ -135,6 +160,26 @@ def check_authorization(conn, invocation):
     except (GLib.Error, OSError, ValueError) as exc:
         print(f"Polkit check failed/cancelled: {exc}", flush=True)
         return False
+
+
+def _load_profile_cache():
+    try:
+        with open(CACHE_PATH, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_profile_cache(cache):
+    try:
+        os.makedirs(CACHE_DIR, mode=0o700, exist_ok=True)
+        tmp = CACHE_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(cache, fh)
+        os.replace(tmp, CACHE_PATH)
+    except OSError as exc:
+        print(f"cannot write profile cache: {exc}", flush=True)
 
 
 def apply_profile(profile_json):
@@ -265,8 +310,50 @@ class Service:
                     )
                     return
                 apply_profile(profile)
+                # Remember the authorized content so ApplyAutoProfile may
+                # replay it by name without a fresh prompt.
+                try:
+                    name = json.loads(profile).get("name")
+                    if name in PROFILE_NAMES:
+                        cache = _load_profile_cache()
+                        cache[name] = json.loads(profile)
+                        _save_profile_cache(cache)
+                except (ValueError, TypeError):
+                    pass
                 self._emit_changed()
                 self._reply(invocation, None)
+            elif method == "ApplyAutoProfile":
+                (name,) = params.unpack()
+                if name not in PROFILE_NAMES:
+                    self._fail(
+                        invocation,
+                        "org.gnome.UfwSwitcher.BadProfile",
+                        f"unknown profile name: {name}",
+                    )
+                    return
+                if not check_authorization(conn, invocation, POLKIT_ACTION_AUTO):
+                    self._fail(
+                        invocation,
+                        "org.gnome.UfwSwitcher.NotAuthorized",
+                        "Authorization denied or cancelled.",
+                    )
+                    return
+                cached = _load_profile_cache().get(name)
+                if cached is None:
+                    self._fail(
+                        invocation,
+                        "org.gnome.UfwSwitcher.NotCached",
+                        "Profile was never applied with full authorization.",
+                    )
+                    return
+                apply_profile(json.dumps(cached))
+                self._emit_changed()
+                self._reply(invocation, None)
+            elif method == "HasAutoRule":
+                self._reply(
+                    invocation,
+                    GLib.Variant("(b)", (os.path.exists(AUTO_RULE_PATH),)),
+                )
             else:
                 self._fail(
                     invocation,

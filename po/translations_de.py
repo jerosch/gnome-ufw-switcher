@@ -66,4 +66,11 @@ T = {
     "Profile switched to %s (network: %s)": "Profil gewechselt auf %s (Netzwerk: %s)",
     "Unknown network “%s” — switched to Public. Map it in Preferences.": "Unbekanntes Netzwerk „%s“ — auf Öffentlich gewechselt. Ordne es in den Einstellungen zu.",
     "No saved networks found": "Keine gespeicherten Netzwerke gefunden",
+    "Apply Switches Without Confirmation": "Wechsel ohne Bestätigung anwenden",
+    "After a one-time authorization, network-triggered profile switches are applied without asking again": "Nach einer einmaligen Autorisierung werden netzwerkgesteuerte Profilwechsel ohne erneute Rückfrage angewendet",
+    "Unattended switching enabled": "Automatische Umschaltung aktiviert",
+    "Unattended switching disabled": "Automatische Umschaltung deaktiviert",
+    "Failed to change the setting: %s": "Einstellung konnte nicht geändert werden: %s",
+    "unknown error": "unbekannter Fehler",
+    "Settings": "Einstellungen",
 }

@@ -100,7 +100,7 @@ class FirewallIndicator extends SystemIndicator {
 
         menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
-        const editItem = new PopupMenu.PopupMenuItem(_('Edit Firewall Rules…'));
+        const editItem = new PopupMenu.PopupMenuItem(_('Settings'));
         editItem.connect('activate', () => this._extension.openPreferences());
         menu.addMenuItem(editItem);
 
@@ -188,6 +188,27 @@ class FirewallIndicator extends SystemIndicator {
             });
     }
 
+    // Unattended path for auto-switch: asks the daemon to replay the
+    // profile it cached at the last authorized apply (Polkit action
+    // apply-auto, silent once the user installed the rule). Falls back
+    // to the prompting setMode when the rule is absent or the profile
+    // was never authorized.
+    setModeAuto(id) {
+        if (this._busy)
+            return;
+        this._busy = true;
+        this._callAsync('ApplyAutoProfile', new GLib.Variant('(s)', [id]))
+            .then(() => {
+                this._settings.set_string('mode', id);
+                this._settings.set_boolean('enabled', true);
+                this.refresh();
+            })
+            .catch(() => {
+                this._busy = false;
+                this.setMode(id);
+            });
+    }
+
     _buildProfile(id, forceEnabled = false) {
         let profile;
         try {
@@ -196,6 +217,9 @@ class FirewallIndicator extends SystemIndicator {
             profile = {defaults: {incoming: 'deny', outgoing: 'allow'}, rules: []};
         }
         profile.enabled = forceEnabled || this._settings.get_boolean('enabled');
+        // The daemon caches authorized content keyed by this name so
+        // ApplyAutoProfile can replay it later without a prompt.
+        profile.name = id;
         return JSON.stringify(profile);
     }
 
@@ -467,7 +491,7 @@ export default class UfwSwitcherExtension extends Extension {
         // a manual override is re-applied on the next network event.
         const switched = target !== current;
         if (switched)
-            this._indicator?.setMode(target);
+            this._indicator?.setModeAuto(target);
         if (switched || (isNewNetwork && !mapped)) {
             Main.notify('UFW Switcher',
                 mapped

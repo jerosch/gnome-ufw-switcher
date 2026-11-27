@@ -79,6 +79,13 @@ MSGIDS = [
     "Profile switched to %s (network: %s)",
     "Unknown network “%s” — switched to Public. Map it in Preferences.",
     "No saved networks found",
+    "Apply Switches Without Confirmation",
+    "After a one-time authorization, network-triggered profile switches are applied without asking again",
+    "Unattended switching enabled",
+    "Unattended switching disabled",
+    "Failed to change the setting: %s",
+    "unknown error",
+    "Settings",
 ]
 
 TRANSLATIONS = {}  # filled by po/translations_<lang>.py modules
@@ -92,10 +99,12 @@ def load_translations():
             mod = __import__(fname[:-3])
             t = mod.T
             if isinstance(t, list):
-                if len(t) != len(MSGIDS):
+                if len(t) > len(MSGIDS):
                     raise SystemExit(
                         f"{fname}: {len(t)} translations but {len(MSGIDS)} msgids")
-                t = dict(zip(MSGIDS, t))
+                # Shorter lists are fine: missing entries fall back to the
+                # untranslated msgid.
+                t = dict(zip(MSGIDS, t + [""] * (len(MSGIDS) - len(t))))
             TRANSLATIONS[lang] = t
 
 

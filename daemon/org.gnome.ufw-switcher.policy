@@ -16,4 +16,29 @@
       <allow_active>auth_admin</allow_active>
     </defaults>
   </action>
+
+  <action id="org.gnome.ufw-switcher.apply-auto">
+    <description>Apply a previously authorized firewall profile automatically</description>
+    <message>Authorization is required to allow unattended profile switching.</message>
+    <icon_name>security-high</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>no</allow_active>
+    </defaults>
+  </action>
+
+  <!-- Nicer pkexec prompt for the rule installer called from the
+       preferences window. -->
+  <action id="org.freedesktop.policykit.exec">
+    <description>Change the UFW Switcher unattended switching setting</description>
+    <message>Authorization is required to install or remove the unattended profile switching rule.</message>
+    <icon_name>security-high</icon_name>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/gnome-ufw-switcher/install-auto-rule.sh</annotate>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+  </action>
 </policyconfig>

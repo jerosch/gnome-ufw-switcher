@@ -29,6 +29,7 @@ package() {
   # Privileged helper daemon (D-Bus service, PolicyKit-guarded)
   install -d "${pkgdir}/usr/lib/gnome-ufw-switcher"
   install -m 0755 daemon/ufw_switcherd.py "${pkgdir}/usr/lib/gnome-ufw-switcher/"
+  install -m 0755 daemon/install-auto-rule.sh "${pkgdir}/usr/lib/gnome-ufw-switcher/"
   install -d "${pkgdir}/usr/share/dbus-1/system.d"
   install -m 0644 daemon/org.gnome.UfwSwitcher.conf "${pkgdir}/usr/share/dbus-1/system.d/"
   install -d "${pkgdir}/usr/share/polkit-1/actions"
